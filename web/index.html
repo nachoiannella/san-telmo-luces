@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>San Telmo, de noche</title>
+<meta name="claude:search" content="Escena interactiva de una calle empedrada de San Telmo de noche con lluvia. Cada farol, la lámpara colgante, la vidriera de la librería y las ventanas se prenden y apagan con un encendido que parpadea. Se pueden sumar luces virtuales que iluminan el piso mojado, y cambiar lluvia, niebla y el tipo de cámara (foto o cámara de seguridad). Hecho con three.js y WebGPU a partir de imágenes generadas.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,600&family=Figtree:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./src/style.css">
+</head>
+<body>
+<header class="cab">
+  <h1>San Telmo, de noche</h1>
+  <p class="bajada">Prendé y apagá cada luz de la calle, sumá las tuyas y arrastralas por el empedrado.</p>
+</header>
+<main class="app">
+  <figure id="cuadro" class="cuadro">
+    <canvas id="lienzo" aria-label="Calle de San Telmo de noche con lluvia"></canvas>
+    <div class="cctv" aria-hidden="true"><span>CAM 03 · SAN TELMO</span><span class="rec">● REC</span><span id="reloj"></span></div>
+    <p id="estado" class="estado" role="status">Cargando…</p>
+  </figure>
+  <aside class="panel">
+    <section>
+      <div class="tit"><h2>Luces</h2>
+        <div class="mini"><button id="todas-off" type="button">Apagar todas</button><button id="todas-on" type="button">Prender todas</button></div>
+      </div>
+      <div id="luces"></div>
+    </section>
+    <section>
+      <div class="tit"><h2>Luces tuyas</h2><button id="sumar" type="button" aria-pressed="false">Sumar una luz</button></div>
+      <div id="orbes"></div>
+    </section>
+    <section>
+      <h2>Clima</h2>
+      <label class="rg">Lluvia<input id="lluvia" type="range" min="0" max="1" step="0.01" value="0.6"><output></output></label>
+      <label class="rg">Niebla<input id="niebla" type="range" min="0" max="1" step="0.01" value="0.25"><output></output></label>
+      <label class="rg">Viento<input id="viento" type="range" min="-1" max="1" step="0.01" value="0.35"><output></output></label>
+    </section>
+    <section>
+      <h2>Cámara</h2>
+      <div class="seg" role="group" aria-label="Tipo de cámara">
+        <button type="button" data-modo="0" aria-pressed="true">Foto</button>
+        <button type="button" data-modo="1" aria-pressed="false">Cámara de seguridad</button>
+      </div>
+      <label class="rg">Exposición<input id="exposicion" type="range" min="0.3" max="2.5" step="0.01" value="1"><output></output></label>
+      <label class="rg">Resplandor<input id="bloom" type="range" min="0" max="1.5" step="0.01" value="0.5"><output></output></label>
+      <label class="rg">Grano<input id="grano" type="range" min="0" max="2" step="0.01" value="0.5"><output></output></label>
+      <label class="rg">Viñeta<input id="vineta" type="range" min="0" max="1" step="0.01" value="0.55"><output></output></label>
+    </section>
+    <section>
+      <h2>Video</h2>
+      <p class="nota">Graba 8 segundos de lo que ves, a 1920×1080 y 30 cuadros por segundo.</p>
+      <div class="mini"><button id="grabar" type="button">Grabar 8 s</button><button id="guardar" type="button" hidden>Guardar video</button></div>
+      <p id="grabar-nota" class="nota" role="status"></p>
+    </section>
+    <footer class="pie">
+      <p>Motor: <b id="motor">…</b></p>
+      <p>¿Se ve negro? <button id="forzar-simple" type="button" class="link">Usar la versión simple</button></p>
+    </footer>
+  </aside>
+</main>
+<script type="module" src="./src/main.ts"></script>
+</body>
+</html>

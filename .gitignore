@@ -1,0 +1,4 @@
+node_modules/
+web/dist/
+preprocess/_debug/
+__pycache__/
