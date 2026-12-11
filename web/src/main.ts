@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { buildScene, MAX_ORBS, type Meta, type Textures } from './scene';
 import { startSimple } from './simple';
+import { setupSonido } from './sonido';
 
 const BASE = './escena/';
 const $ = <T extends HTMLElement>(s: string) => document.querySelector(s) as T;
@@ -11,6 +12,8 @@ const LIGHTS = [
   { key: 'esquina', name: 'Farol de la esquina', hint: 'El de pie, a la derecha' },
   { key: 'libreria', name: 'Librería', hint: 'La vidriera de San Telmo' },
   { key: 'ventanas', name: 'Ventanas del edificio', hint: 'El edificio alto del fondo' },
+  { key: 'farolito', name: 'Farolito del balcón', hint: 'Bajo el balcón, junto a la librería' },
+  { key: 'fondo', name: 'Faroles del fondo', hint: 'Los chicos, al final de la calle' },
 ];
 const ORB_COLORS: { name: string; rgb: [number, number, number] }[] = [
   { name: 'Cálida', rgb: [1.0, 0.62, 0.32] },
@@ -330,6 +333,7 @@ function renderRows() {
       </div>`).join('');
 }
 renderRows();
+setupSonido();
 
 function goSimple(why: string) {
   if (stopped) return;

@@ -36,7 +36,11 @@ LAYERS = [
     ("esquina", "03_off_farol_esquina.jpeg"),
     ("libreria", "04_off_libreria.jpeg"),
     ("ventanas", "05_off_ventanas_edificio.jpeg"),
+    ("farolito", "08_off_farolito_balcon.jpeg"),
+    ("fondo", "09_off_faroles_fondo.jpeg"),
 ]
+# 10_off_farolito_arcos apaga el mismo farolito que 08 (solo cambia un poco el reflejo), asi que no suma capa.
+NOSPILL = {"ventanas"}  # luces lejanas en altura: no derraman sobre la calle
 
 
 def load(name):
@@ -149,6 +153,30 @@ for key in keys:
     layers[key] = L
     print(f"  {key}: componentes {keep.sum()}/{n-1}, energia {lum(L).sum():.0f}")
 
+# 5. Lo que ninguna capa se llevo (restos de vidrio y reflejos donde las ediciones se pisan):
+#    con todo apagado tiene que quedar el minimo de todas las imagenes apagadas. Reparto ese
+#    resto entre las capas segun cuanto cae cada imagen en ese pixel.
+dmax = np.max(np.stack([diffs[k] for k in keys]), 0)
+resto = np.maximum(dmax - sum(layers.values()), 0)
+rl = lum(resto)
+rm = (rl > 0.01).astype(np.uint8)
+rm = cv2.morphologyEx(rm, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+n, lab, stats, _ = cv2.connectedComponentsWithStats(rm, 8)
+okc = np.zeros(n, bool)
+okc[1:] = stats[1:, cv2.CC_STAT_AREA] > 40
+rm = cv2.GaussianBlur(cv2.dilate(okc[lab].astype(np.float32), np.ones((7, 7), np.uint8)), (0, 0), 2)
+resto = resto * np.clip(rm, 0, 1)[..., None]
+pw = np.stack([drops[k] ** 4 for k in keys], 0) + 1e-12
+pw /= pw.sum(0, keepdims=True)
+for i, k in enumerate(keys):
+    layers[k] = layers[k] + resto * pw[i][..., None]
+print("resto repartido (energia):", float(lum(resto).sum()))
+
+for _k in layers:
+    _bad = ~np.isfinite(layers[_k])
+    if _bad.any():
+        print(f"  {_k}: {int(_bad.sum())} valores no finitos, los pongo en 0")
+        layers[_k][_bad] = 0
 Lsum = sum(layers.values())
 D = np.maximum(base_hdr - Lsum, 0)
 recon = reinhard(D + Lsum)
@@ -163,7 +191,7 @@ def rs(img, w=OUT_W, h=OUT_H):
 save_srgb8(os.path.join(dst, "ambiente.webp"), reinhard(rs(D)), 90)
 scales = {}
 for key, L in layers.items():
-    Lr = rs(L)
+    Lr = np.maximum(rs(L), 0)
     # factor para usar bien los 8 bits de cada capa
     nzv = Lr[lum(Lr) > 0.002]
     s = float(max(np.percentile(nzv, 98), 0.05)) if nzv.size else 1.0
@@ -173,7 +201,7 @@ for key, L in layers.items():
     save_srgb8(os.path.join(dbg, f"luz_{key}.jpg"), np.clip((Lr / s) ** 0.5, 0, 1), 85)
 save_srgb8(os.path.join(dbg, "ambiente_x4.jpg"), np.clip(reinhard(rs(D)) * 4, 0, 1), 85)
 
-# Brillo difuso de cada capa (para iluminar la lluvia y la niebla): 5 capas en 2 RGBA de baja resolucion.
+# Brillo difuso de cada capa (para iluminar la lluvia y la niebla): 3 capas por fila RGB, filas apiladas.
 glow = []
 for key, L in layers.items():
     g = cv2.resize(lum(L), (LOW_W * 2, LOW_H * 2), interpolation=cv2.INTER_AREA)
@@ -183,10 +211,10 @@ for key, L in layers.items():
 glow = np.stack(glow, -1)
 gscale = float(np.percentile(glow, 99.9))
 glow = np.clip(glow / gscale, 0, 1) ** 0.5
-pack = np.zeros((LOW_H * 2, LOW_W, 3), np.float32)
-pack[:LOW_H, :, :3] = glow[..., :3]
-pack[LOW_H:, :, 0] = glow[..., 3]
-pack[LOW_H:, :, 1] = glow[..., 4]
+nrows = (len(LAYERS) + 2) // 3
+pack = np.zeros((LOW_H * nrows, LOW_W, 3), np.float32)
+for i in range(len(LAYERS)):
+    pack[(i // 3) * LOW_H:(i // 3 + 1) * LOW_H, :, i % 3] = glow[..., i]
 cv2.imwrite(os.path.join(dst, "brillo.png"), (pack[:, :, ::-1] * 255 + 0.5).astype(np.uint8))
 
 # ---- Profundidad metrica ----
@@ -254,17 +282,22 @@ cv2.imwrite(os.path.join(dst, "profundidad.png"), (dr[:, :, ::-1] * 255 + 0.5).a
 # Las ediciones de Gemini apagan el vidrio de cada farol pero casi no oscurecen paredes ni piso.
 # Para que apagar una luz se note, calculo con profundidad + normales cuanto ilumina cada farol
 # (difusa + GGX, sombras de contacto en pantalla) y lo resto o sumo segun la intensidad.
-EMIT = [  # capa, (u, v) del centro, color lineal, desplazamiento hacia la calle en metros
-    (0, (0.1518, 0.2933), (1.0, 0.60, 0.28), 0.25),
-    (0, (0.2294, 0.4058), (1.0, 0.60, 0.28), 0.25),
-    (0, (0.2710, 0.4693), (1.0, 0.60, 0.28), 0.25),
-    (1, (0.5765, 0.2001), (1.0, 0.78, 0.50), 0.0),
-    (2, (0.8859, 0.4120), (1.0, 0.62, 0.30), 0.0),
-    (3, (0.9818, 0.5866), (1.0, 0.68, 0.38), 0.6),
-    (3, (0.9786, 0.6591), (1.0, 0.68, 0.38), 0.6),
-    (4, (0.5365, 0.0393), (1.0, 0.75, 0.45), 0.0),
-    (4, (0.5862, 0.0242), (1.0, 0.75, 0.45), 0.0),
-    (4, (0.5470, 0.3278), (1.0, 0.75, 0.45), 0.0),
+EMIT = [  # capa, (u, v) del centro, color lineal, desplazamiento hacia la calle en metros, peso de dispersion
+    (0, (0.1518, 0.2933), (1.0, 0.60, 0.28), 0.25, 2.2),
+    (0, (0.2294, 0.4058), (1.0, 0.60, 0.28), 0.25, 2.2),
+    (0, (0.2710, 0.4693), (1.0, 0.60, 0.28), 0.25, 2.2),
+    (1, (0.5765, 0.2001), (1.0, 0.78, 0.50), 0.0, 2.2),
+    (2, (0.8859, 0.4120), (1.0, 0.62, 0.30), 0.0, 2.2),
+    (3, (0.9818, 0.5866), (1.0, 0.68, 0.38), 0.6, 2.2),
+    (3, (0.9786, 0.6591), (1.0, 0.68, 0.38), 0.6, 2.2),
+    (4, (0.5365, 0.0393), (1.0, 0.75, 0.45), 0.0, 0.6),
+    (4, (0.5862, 0.0242), (1.0, 0.75, 0.45), 0.0, 0.6),
+    (4, (0.5470, 0.3278), (1.0, 0.75, 0.45), 0.0, 0.6),
+    (5, (0.7015, 0.4998), (1.0, 0.66, 0.34), 0.2, 1.8),
+    (6, (0.3672, 0.5668), (1.0, 0.70, 0.40), 0.0, 1.2),
+    (6, (0.5203, 0.5768), (1.0, 0.70, 0.40), 0.0, 1.2),
+    (6, (0.4519, 0.5699), (1.0, 0.70, 0.40), 0.0, 0.8),
+    (6, (0.4371, 0.5673), (1.0, 0.70, 0.40), 0.0, 0.8),
 ]
 SW, SH = 960, 540
 f_s = f_px * SW / W
@@ -316,14 +349,14 @@ def shade(Lpos, steps=18):
 
 spill = [np.zeros((SH, SW, 3), np.float32) for _ in LAYERS]
 emitters = []
-for li, (u, v), c, push in EMIT:
+for li, (u, v), c, push, wsc in EMIT:
     px, py = int(u * W), int(v * H)
     dv = float(np.median(dep[py - 4:py + 5, px - 4:px + 5]))
     z = 1 / (a * dv + b) - push
     pos = np.array([(px - W / 2) / f_px * z, -(py - H / 2) / f_px * z, -z], np.float32)
-    if li != 4:  # las ventanas lejanas no derraman luz sobre la calle
+    if LAYERS[li][0] not in NOSPILL:
         spill[li] += shade(pos) * np.array(c, np.float32)
-    emitters.append({"layer": li, "uv": [u, v], "pos": pos.tolist(), "color": list(c)})
+    emitters.append({"layer": li, "uv": [u, v], "pos": pos.tolist(), "color": list(c), "w": wsc})
     print("emisor", LAYERS[li][0], (u, v), np.round(pos, 2))
 
 spill_scales = {}
@@ -347,7 +380,7 @@ for li, (key, _) in enumerate(LAYERS):
         save_srgb8(os.path.join(dbg, f"derrame_{key}.jpg"), S8 ** 0.5, 85)
     spill_raw[li] = S
     spill[li] = S8
-atlas = np.concatenate(spill, 0)  # 960 x 2700
+atlas = np.concatenate(spill, 0)  # 960 x (540 * capas)
 save_srgb8(os.path.join(dst, "derrame.webp"), atlas, 90)
 
 # ---- Modo simple (sin WebGL): todo apagado + aporte de cada luz en sRGB, para sumar con canvas 2D ----
@@ -356,14 +389,15 @@ Ds = rs(D, 1280, 720)
 Ls = [rs(layers[k], 1280, 720) for k, _ in LAYERS]
 def comp_s(kk):
     o = Ds.copy()
-    for i in range(5):
+    for i in range(len(LAYERS)):
         o += kk[i] * Ls[i] + (kk[i] - 1) * Ss[i]
     return lin_to_srgb(reinhard(np.maximum(o, Ds * 0.08)))
-full = comp_s([1] * 5)
-off_all = comp_s([0] * 5)
+NL = len(LAYERS)
+full = comp_s([1] * NL)
+off_all = comp_s([0] * NL)
 cv2.imwrite(os.path.join(dst, "simple_apagado.jpg"), (off_all[:, :, ::-1] * 255 + 0.5).astype(np.uint8), [cv2.IMWRITE_JPEG_QUALITY, 86])
 for i, (k, _) in enumerate(LAYERS):
-    kk = [1] * 5; kk[i] = 0
+    kk = [1] * NL; kk[i] = 0
     delta = np.clip(full - comp_s(kk), 0, 1)
     cv2.imwrite(os.path.join(dst, f"simple_{k}.jpg"), (delta[:, :, ::-1] * 255 + 0.5).astype(np.uint8), [cv2.IMWRITE_JPEG_QUALITY, 86])
 

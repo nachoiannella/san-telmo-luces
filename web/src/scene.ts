@@ -8,7 +8,7 @@ import {
 } from 'three/tsl';
 import { bloom } from 'three/examples/jsm/tsl/display/BloomNode.js';
 
-export interface Emitter { layer: number; uv: [number, number]; pos: [number, number, number]; color: [number, number, number]; }
+export interface Emitter { layer: number; uv: [number, number]; pos: [number, number, number]; color: [number, number, number]; w?: number; }
 export interface Meta {
   size: [number, number];
   K: number;
@@ -70,11 +70,14 @@ export function buildScene(renderer: THREE.WebGPURenderer, tex: Textures, meta: 
   };
 
   // brillo difuso de cada capa (baja resolucion, para lluvia y niebla)
+  // 3 capas por fila (R, G, B); la fila 0 esta arriba de la imagen = v alto
+  const glowRows = Math.ceil(nL / 3);
   const glowLayer = (p: any, i: number) => {
-    const top = vec2(p.x, p.y.mul(0.5).add(0.5));   // la mitad de arriba de la imagen = v alto
-    const bot = vec2(p.x, p.y.mul(0.5));
-    const g = i < 3 ? tGlow.sample(top) : tGlow.sample(bot);
-    const ch = [g.r, g.g, g.b, g.r, g.g][i];
+    const r = Math.floor(i / 3);
+    const lo = (glowRows - 1 - r) / glowRows;
+    const q = vec2(p.x, p.y.div(glowRows).add(lo).clamp(lo + 0.002, lo + 1 / glowRows - 0.002));
+    const g = tGlow.sample(q);
+    const ch = [g.r, g.g, g.b][i % 3];
     return ch.mul(ch).mul(meta.glowScale);
   };
 
@@ -167,7 +170,7 @@ export function buildScene(renderer: THREE.WebGPURenderer, tex: Textures, meta: 
     const sc = vec3(0).toVar();
     for (const e of meta.emitters) {
       const Lp = vec3(e.pos[0], e.pos[1], e.pos[2]);
-      const w = e.layer === 4 ? 0.6 : 2.2;
+      const w = e.w ?? 2.2;
       sc.addAssign(scatter(rd, T, Lp, 0.6).mul(U.k[e.layer]).mul(vec3(e.color[0], e.color[1], e.color[2])).mul(w));
     }
     for (let j = 0; j < MAX_ORBS; j++) {

@@ -60,3 +60,5 @@ input[type=range]{width:100%;accent-color:var(--luz);height:28px;margin:0}
   .cuadro{top:0;border-radius:0;z-index:2}
   .panel{border-radius:0;border-inline:0}
 }
+.chk{display:flex;align-items:center;gap:8px;margin:8px 0;font-size:15px;cursor:pointer}
+.chk input{width:18px;height:18px;accent-color:var(--luz)}

@@ -39,13 +39,20 @@
       <label class="rg">Viento<input id="viento" type="range" min="-1" max="1" step="0.01" value="0.35"><output></output></label>
     </section>
     <section>
+      <div class="tit"><h2>Sonido</h2><label class="sw"><input id="sonido" type="checkbox" aria-label="Sonido"><span></span></label></div>
+      <p class="nota">Lluvia y viento siguen a los controles de clima. Arranca muy bajito.</p>
+      <label class="rg">Volumen<input id="volumen" type="range" min="0" max="1" step="0.01" value="0.15"><output></output></label>
+      <label class="chk"><input id="musica" type="checkbox" checked> Música ambiente</label>
+      <p id="sonido-nota" class="nota" role="status"></p>
+    </section>
+    <section>
       <h2>Cámara</h2>
       <div class="seg" role="group" aria-label="Tipo de cámara">
         <button type="button" data-modo="0" aria-pressed="true">Foto</button>
         <button type="button" data-modo="1" aria-pressed="false">Cámara de seguridad</button>
       </div>
-      <label class="rg">Exposición<input id="exposicion" type="range" min="0.3" max="2.5" step="0.01" value="1"><output></output></label>
-      <label class="rg">Resplandor<input id="bloom" type="range" min="0" max="1.5" step="0.01" value="0.5"><output></output></label>
+      <label class="rg">Exposición<input id="exposicion" type="range" min="0.3" max="2.5" step="0.01" value="0.8"><output></output></label>
+      <label class="rg">Resplandor<input id="bloom" type="range" min="0" max="1.5" step="0.01" value="0.3"><output></output></label>
       <label class="rg">Grano<input id="grano" type="range" min="0" max="2" step="0.01" value="0.5"><output></output></label>
       <label class="rg">Viñeta<input id="vineta" type="range" min="0" max="1" step="0.01" value="0.55"><output></output></label>
     </section>
