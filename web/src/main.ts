@@ -310,14 +310,24 @@ function setupVideo(canvas: HTMLCanvasElement, force: (s: [number, number] | nul
       clearInterval(iv); force(null); btn.disabled = false;
       last = new Blob(chunks, { type: mime });
       const mb = (last.size / 1e6).toFixed(1);
-      if (downloads) { saveBtn.hidden = false; note.textContent = `Listo: ${mb} MB en ${ext.toUpperCase()}, 1920×1080 a 30 cuadros.`; }
+      if (downloads || !claude) { saveBtn.hidden = false; note.textContent = `Listo: ${mb} MB en ${ext.toUpperCase()}, 1920×1080 a 30 cuadros.`; }
       else { note.textContent = `Grabé ${mb} MB, pero esta vista no deja guardar archivos. Abrí la página en claude.ai para descargarlo.`; }
     };
     rec.start(500);
     setTimeout(() => rec.stop(), 8000);
   });
   saveBtn.addEventListener('click', async () => {
-    if (!last || !downloads) return;
+    if (!last) return;
+    if (!downloads) {
+      // Fuera de claude.ai (por ejemplo GitHub Pages): descarga común del navegador.
+      const url = URL.createObjectURL(last);
+      const a = document.createElement('a');
+      a.href = url; a.download = `san-telmo-luces.${ext}`;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      note.textContent = 'Descargado.';
+      return;
+    }
     try { await downloads.save({ filename: `san-telmo-luces.${ext}`, data: last }); note.textContent = 'Guardado.'; }
     catch (e: any) { note.textContent = e?.code === 'declined' ? 'No se guardó.' : 'No se pudo guardar desde esta vista.'; }
   });
